@@ -10,6 +10,8 @@ export const MAX_TIMEOUT_SEC = 900;
 export const OUTPUT_CHARS = 20000;
 export const READ_BYTES = 100000;
 export const PROBE_TIMEOUT_MS = 5000;
+export const STARTUP_RETRY_MS = 100;
+const MAX_STARTUP_RETRY_MS = 30000;
 export const UNREACHABLE = "My computer is off right now; the server restarts it at boot.";
 
 export type BashResult = {
@@ -26,6 +28,8 @@ export type Connect = (config: ComputerConfig) => Promise<SpaceClient>;
 
 export type ComputerDeps = {
   readonly connect?: Connect;
+  readonly retryBaseMs?: number;
+  readonly retryMs?: number;
 };
 
 export type Computer = {
@@ -78,9 +82,15 @@ const UPLOAD = { createNew: false, append: false, permissions: 0, createParents:
 
 export function createComputer(config: ComputerConfig, log: Log, deps: ComputerDeps = {}): Computer {
   const connect = deps.connect ?? defaultConnect;
+  const retryBaseMs = Math.max(1, deps.retryBaseMs ?? STARTUP_RETRY_MS);
+  const retryMs = deps.retryMs === undefined ? undefined : Math.max(1, deps.retryMs);
   const describeError = (error: unknown) =>
     error instanceof Error ? `${error.name}: ${error.message}`.replaceAll(config.token, "[token]").slice(0, 200) : "unknown";
   let client: Promise<SpaceClient> | undefined;
+  let started = false;
+  let ready = false;
+  let retryAttempt = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
   const space = () => {
     client ??= connect(config).catch((error: unknown) => {
       client = undefined;
@@ -89,12 +99,54 @@ export function createComputer(config: ComputerConfig, log: Log, deps: ComputerD
     return client;
   };
 
+  const clearRetry = () => {
+    if (retryTimer === undefined) return;
+    clearTimeout(retryTimer);
+    retryTimer = undefined;
+  };
+
+  const markReady = () => {
+    retryAttempt = 0;
+    clearRetry();
+    if (ready) return;
+    ready = true;
+    if (started) log("computer_ready");
+  };
+
+  const probe = async () => {
+    try {
+      await (await space()).sh("true", PROBE_TIMEOUT_MS);
+      markReady();
+    } catch (error) {
+      client = undefined;
+      ready = false;
+      log("computer_unreachable", { error: describeError(error) });
+      scheduleRetry();
+    }
+  };
+
+  const scheduleRetry = () => {
+    if (!started || retryTimer !== undefined) return;
+    const delay = retryMs ?? Math.min(MAX_STARTUP_RETRY_MS, retryBaseMs * 2 ** retryAttempt);
+    retryAttempt += 1;
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined;
+      void probe();
+    }, delay);
+    retryTimer.unref();
+  };
+
   const attempt = async <T extends object>(work: (own: SpaceClient) => Promise<T>) => {
     try {
-      return await work(await space());
+      const own = await space();
+      const result = await work(own);
+      if (started) markReady();
+      return result;
     } catch (error) {
       if (!isUnreachable(error)) throw error;
       client = undefined;
+      ready = false;
+      scheduleRetry();
       return failure(UNREACHABLE);
     }
   };
@@ -148,13 +200,8 @@ export function createComputer(config: ComputerConfig, log: Log, deps: ComputerD
   });
 
   const startup = async () => {
-    try {
-      await (await space()).sh("true", PROBE_TIMEOUT_MS);
-      log("computer_ready");
-    } catch (error) {
-      client = undefined;
-      log("computer_unreachable", { error: describeError(error) });
-    }
+    started = true;
+    await probe();
   };
 
   return { tools: [run, write, read] as readonly AnyGuardedTool[], startup };
