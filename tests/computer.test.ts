@@ -292,6 +292,22 @@ describe("startup", () => {
     assert.equal((JSON.parse(logs[0] as string) as { event: string }).event, "computer_unreachable");
   });
 
+  it("keeps probing after startup fails and logs computer_ready once the Space answers", async () => {
+    const fake = new FakeSpace();
+    fake.failWith = unreachable();
+    const logs: string[] = [];
+    const computer = createComputer(CONFIG, (event) => void logs.push(event), {
+      connect: async () => fake,
+      retryBaseMs: 5,
+    });
+    await computer.startup();
+    assert.equal(logs[0], "computer_unreachable");
+    fake.failWith = undefined;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(logs.at(-1), "computer_ready");
+    assert.ok(fake.commands.length >= 2);
+  });
+
   it("logs computer_unreachable and does not throw when connecting fails", async () => {
     const logs: string[] = [];
     const computer = createComputer(CONFIG, (event) => void logs.push(event), {
