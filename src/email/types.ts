@@ -21,10 +21,16 @@ export type NewEmail = {
   readonly body: string;
 };
 
+export type EmailWatch = {
+  readonly nextCursor: string;
+  readonly items: readonly EmailSummary[];
+};
+
 export type EmailBackend = {
   readonly source: "google";
   search(query: string): Promise<EmailSummary[]>;
   read(id: string): Promise<EmailMessage>;
   draft(email: NewEmail): Promise<void>;
   send(email: NewEmail): Promise<void>;
+  watch?(cursor: string | null): Promise<EmailWatch>;
 };

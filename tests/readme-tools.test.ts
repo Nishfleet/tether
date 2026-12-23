@@ -9,6 +9,7 @@ import { createComputer } from "../src/computer.ts";
 import { createEmailExtension } from "../src/email/tools.ts";
 import { createFleetTools } from "../src/fleet.ts";
 import { createMemoryExtension } from "../src/memory.ts";
+import { createProactiveExtension } from "../src/proactive.ts";
 import { createReplyTask } from "../src/reply.ts";
 import { Links } from "../src/web.ts";
 import { FakeChannel } from "./helpers.ts";
@@ -25,6 +26,7 @@ function allTools(): AnyGuardedTool[] {
     createAssistExtension({ channel, reply, timeZone, fetch, userAgent: "t", log, brief, links: new Links() }),
     createCalendarExtension({ backends: { calendar: [], contacts: [] }, timezone: timeZone }),
     createEmailExtension({ backend: {} as never, timezone: timeZone }),
+    createProactiveExtension({ timeZone }),
   ];
   return [
     ...extensions.flatMap((extension) => (extension.tools ?? []) as AnyGuardedTool[]),

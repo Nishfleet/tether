@@ -31,6 +31,11 @@ export class FakeGoogle {
   grantedScopes: string[] = [];
   messageList: string[] = [];
   messagesById: Record<string, FakeGoogleMessage> = {};
+  historyId = "100";
+  history: unknown[] = [];
+  historyPages: unknown[][] = [];
+  calendarSyncToken: string | undefined;
+  eventSyncToken: Record<string, string | undefined> = {};
   drafts: { message: { raw: string } }[] = [];
   sent: { raw: string }[] = [];
   private server: Server | undefined;
@@ -72,14 +77,16 @@ export class FakeGoogle {
       return;
     }
     const listed = /^\/calendar\/v3\/calendars\/([^/]+)\/events$/.exec(url.pathname);
-    if (listed && req.method === "GET" && this.eventPages[decodeURIComponent(listed[1] as string)]) {
-      const pages = this.eventPages[decodeURIComponent(listed[1] as string)] as unknown[][];
+    const calendarId = listed ? decodeURIComponent(listed[1] as string) : "";
+    const syncToken = this.eventSyncToken[calendarId] ?? this.calendarSyncToken;
+    if (listed && req.method === "GET" && this.eventPages[calendarId]) {
+      const pages = this.eventPages[calendarId] as unknown[][];
       const index = Number(url.searchParams.get("pageToken") ?? 0);
       json({ items: pages[index] ?? [], ...(index + 1 < pages.length ? { nextPageToken: String(index + 1) } : {}) });
       return;
     }
     if (listed && req.method === "GET") {
-      json({ items: this.eventsByCalendar[decodeURIComponent(listed[1] as string)] ?? [] });
+      json({ items: this.eventsByCalendar[calendarId] ?? [], ...(syncToken ? { nextSyncToken: syncToken } : {}) });
       return;
     }
     if (listed && req.method === "POST") {
@@ -92,6 +99,23 @@ export class FakeGoogle {
     }
     if (url.pathname === "/v1/people:createContact") {
       json({ resourceName: "people/new", ...(body as object) });
+      return;
+    }
+    if (url.pathname === "/gmail/v1/users/me/profile" && req.method === "GET") {
+      json({ emailAddress: "nish@example.test", historyId: this.historyId });
+      return;
+    }
+    if (url.pathname === "/gmail/v1/users/me/history" && req.method === "GET") {
+      if (this.historyPages.length > 0) {
+        const index = Number(url.searchParams.get("pageToken") ?? 0);
+        json({
+          history: this.historyPages[index] ?? [],
+          historyId: this.historyId,
+          ...(index + 1 < this.historyPages.length ? { nextPageToken: String(index + 1) } : {}),
+        });
+        return;
+      }
+      json({ history: this.history, historyId: this.historyId });
       return;
     }
     if (url.pathname === "/gmail/v1/users/me/messages" && req.method === "GET") {

@@ -19,6 +19,7 @@ export type Config = {
   readonly llmBaseUrl: string;
   readonly llmApiKey: string;
   readonly modelGroup: string;
+  readonly checkModelGroup: string;
   readonly stateDir: string;
   readonly timeZone: string;
   readonly computer: ComputerConfig | undefined;
@@ -74,10 +75,13 @@ export function loadConfig(env: Env): Config {
   if (!stateDir) throw new Error("missing environment: TETHER_STATE_DIR or STATE_DIRECTORY");
   const timeZone = env.TETHER_TIMEZONE?.trim() || DEFAULT_TIME_ZONE;
   if (!isTimeZone(timeZone)) throw new Error("invalid environment: TETHER_TIMEZONE");
+  const modelGroup = env.TETHER_MODEL_GROUP?.trim() || DEFAULT_MODEL_GROUP;
+  const checkModelGroup = env.TETHER_CHECK_MODEL_GROUP?.trim() || `${modelGroup}-check`;
   return {
     allowedSender: TETHER_ALLOWED_SENDER as string,
     llmApiKey: TETHER_LLM_API_KEY as string,
-    modelGroup: env.TETHER_MODEL_GROUP?.trim() || DEFAULT_MODEL_GROUP,
+    modelGroup,
+    checkModelGroup,
     llmBaseUrl: env.TETHER_LLM_BASE_URL?.trim() || DEFAULT_LLM_BASE_URL,
     stateDir,
     timeZone,

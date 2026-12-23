@@ -18,7 +18,7 @@ export class Rig {
     await this.model.start();
   }
 
-  async boot(extra: Partial<Pick<TetherOptions, "fetch" | "timeZone" | "calendar" | "now" | "setTimer" | "searchApiKey">> = {}): Promise<Tether> {
+  async boot(extra: Partial<Pick<TetherOptions, "fetch" | "timeZone" | "calendar" | "email" | "now" | "setTimer" | "searchApiKey" | "checkModel">> = {}): Promise<Tether> {
     const { models, ref } = createModelAccess({ baseUrl: this.model.url, apiKey: KEY });
     this.tether = await startTether({
       channel: this.channel,

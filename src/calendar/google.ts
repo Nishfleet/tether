@@ -4,7 +4,7 @@ import { GMAIL_SCOPES } from "../email/gmail.ts";
 import { OAuth2Client } from "google-auth-library";
 import type { GoogleConfig } from "./config.ts";
 import { isoDay, parseWhen } from "./time.ts";
-import type { Backends, CalendarBackend, CalendarEvent, ContactsBackend, NewEvent, NewPerson, Person } from "./types.ts";
+import type { Backends, CalendarBackend, CalendarEvent, CalendarWatch, ContactsBackend, NewEvent, NewPerson, Person } from "./types.ts";
 
 export const GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
@@ -23,6 +23,7 @@ export type GoogleEndpoints = {
 const MAX_EVENTS = 250;
 const MAX_CALENDARS = 50;
 const MAX_PAGES = 4;
+const MAX_SYNC_PAGES = 30;
 const MAX_CONTACTS = 30;
 const PERSON_FIELDS = "names,phoneNumbers,emailAddresses";
 
@@ -70,6 +71,53 @@ export function googleBackends(config: GoogleConfig, timezone: string, endpoints
     return ids.length > 0 ? ids : ["primary"];
   };
 
+  const readSync = async (calendarId: string, syncToken: string | undefined, collect: boolean): Promise<{ events: CalendarEvent[]; token: string | undefined }> => {
+    const found: CalendarEvent[] = [];
+    let pageToken: string | undefined;
+    let token: string | undefined;
+    for (let pages = 0; pages < MAX_SYNC_PAGES; pages += 1) {
+      const page = await events.events.list(
+        syncToken
+          ? { calendarId, syncToken, maxResults: MAX_EVENTS, ...(pageToken ? { pageToken } : {}) }
+          : { calendarId, singleEvents: true, showDeleted: true, maxResults: MAX_EVENTS, ...(pageToken ? { pageToken } : {}) },
+      );
+      if (collect) {
+        for (const item of page.data.items ?? []) {
+          const mapped = toEvent(item);
+          if (mapped) found.push(mapped);
+        }
+      }
+      if (page.data.nextSyncToken) token = page.data.nextSyncToken;
+      pageToken = page.data.nextPageToken ?? undefined;
+      if (!pageToken) break;
+    }
+    return { events: found, token };
+  };
+
+  const watch = async (tokens: Record<string, string> | null): Promise<CalendarWatch> => {
+    const ids = await calendarIds();
+    const previous = tokens ?? {};
+    const next: Record<string, string> = {};
+    const changed: CalendarEvent[] = [];
+    for (const calendarId of ids) {
+      const token = previous[calendarId];
+      try {
+        const result = await readSync(calendarId, token, Boolean(token));
+        if (result.token) next[calendarId] = result.token;
+        else if (token) next[calendarId] = token;
+        if (token) changed.push(...result.events);
+      } catch (error) {
+        const detail = error as { code?: unknown; status?: unknown; response?: { status?: unknown } };
+        const status = Number(detail.code) || Number(detail.status) || Number(detail.response?.status);
+        const message = error instanceof Error ? error.message : "";
+        if (status !== 410 && !/sync token|full\s*sync|\b410\b/i.test(message)) throw error;
+        const fresh = await readSync(calendarId, undefined, false);
+        if (fresh.token) next[calendarId] = fresh.token;
+      }
+    }
+    return { tokens: next, events: changed };
+  };
+
   const calendars: CalendarBackend = {
     source: "google",
     list: async (from, to) => {
@@ -108,6 +156,7 @@ export function googleBackends(config: GoogleConfig, timezone: string, endpoints
       };
       await events.events.insert({ calendarId: "primary", requestBody: body, sendUpdates: event.attendees.length > 0 ? "all" : "none" });
     },
+    watch,
   };
 
   const toPerson = (item: people_v1.Schema$Person): Person => ({

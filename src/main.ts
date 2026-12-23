@@ -25,7 +25,7 @@ export async function run(
   mkdirSync(config.stateDir, { recursive: true, mode: 0o700 });
   chmodSync(config.stateDir, 0o700);
   const storage = await openNodeSqliteStorage(join(config.stateDir, DATABASE_FILE));
-  const { models, ref } = createModelAccess({ baseUrl: config.llmBaseUrl, apiKey: config.llmApiKey, group: config.modelGroup });
+  const { models, ref, checkRef } = createModelAccess({ baseUrl: config.llmBaseUrl, apiKey: config.llmApiKey, group: config.modelGroup, checkGroup: config.checkModelGroup });
   const google = loadCalendarConfig(env, config.timeZone);
   const calendar = openCalendar(google);
   log("calendar", { sources: calendar ? calendar.backends.calendar.map((backend) => backend.source).join(",") : "" });
@@ -38,6 +38,7 @@ export async function run(
     channel,
     models,
     model: ref,
+    checkModel: checkRef,
     storage,
     allowedSender: config.allowedSender,
     log,
