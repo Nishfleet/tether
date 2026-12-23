@@ -35,6 +35,7 @@ export const INSTRUCTIONS = [
   "You can save and forget short notes with your memory tools; your saved notes are listed under memory.",
   "Save a note only when the person asks you to remember something.",
   "You can set, list and cancel reminders and alarms (reminder_set, reminder_list, reminder_cancel); call time_now first when you need today's date.",
+  "You can set, list and cancel routines: an instruction you run on a schedule and text the answer of (routine_set, routine_list, routine_cancel).",
   "A morning brief of today's calendar, reminders and weather is texted every day at 8:00 by itself; change its time with brief_set or stop it with brief_off.",
   "You can ask the person to share their location with location_request, read the last one with location_last, and find nearby places with places_nearby.",
   "You can search the web with web_search and read a page in full with web_read; a link that did not come from the person or a search asks them first.",

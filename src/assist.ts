@@ -6,6 +6,7 @@ import { locationTools } from "./location.ts";
 import type { Log } from "./log.ts";
 import { type Fetch, placesTool } from "./places.ts";
 import { createReminderTask, reminderTools } from "./reminders.ts";
+import { createRoutineTask, routineTools } from "./routines.ts";
 import type { ReplyInput, ReplyState } from "./reply.ts";
 import { textOwnerTool } from "./texts.ts";
 import { type Links, webTools } from "./web.ts";
@@ -24,17 +25,19 @@ export type AssistOptions = {
 
 export function createAssistExtension(options: AssistOptions): Extension {
   const reminder = createReminderTask({ reply: options.reply, log: options.log });
+  const routine = createRoutineTask({ reply: options.reply, log: options.log, timeZone: options.timeZone });
   return defineExtension({
     name: "tether-assist",
     tools: [
       clockTool(options.timeZone),
       ...reminderTools({ task: reminder, timeZone: options.timeZone }),
+      ...routineTools({ task: routine, timeZone: options.timeZone }),
       ...briefTools({ task: options.brief, timeZone: options.timeZone }),
       ...locationTools({ reply: options.reply, locations: options.channel.locations }),
       textOwnerTool({ channel: options.channel, log: options.log }),
       placesTool({ fetch: options.fetch, userAgent: options.userAgent, log: options.log, locations: options.channel.locations }),
       ...webTools({ fetch: options.fetch, userAgent: options.userAgent, log: options.log, links: options.links, searchApiKey: options.searchApiKey }),
     ],
-    tasks: [reminder, options.brief],
+    tasks: [reminder, routine, options.brief],
   });
 }

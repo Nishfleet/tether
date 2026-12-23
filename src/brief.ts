@@ -5,6 +5,7 @@ import { defineAskFirstTool } from "./approval.ts";
 import { type CalendarOptions, dedupe } from "./calendar/tools.ts";
 import { addDays, isoDay, parseWhen } from "./calendar/time.ts";
 import type { Locations } from "./channel.ts";
+import { TIME_PATTERN } from "./clock.ts";
 import { StateDoc } from "./docs.ts";
 import type { Log } from "./log.ts";
 import { OwnerDoc } from "./owner.ts";
@@ -28,7 +29,6 @@ export const WEATHER_HOST = "api.open-meteo.com";
 export const WEATHER_URL = `https://${WEATHER_HOST}/v1/forecast`;
 export const WEATHER_TIMEOUT_MS = 10000;
 export const SOURCE_TIMEOUT_MS = 10000;
-export const TIME_PATTERN = "^([01]\\d|2[0-3]):[0-5]\\d$";
 
 export const BriefDoc = defineDoc<Brief>({
   kind: "tether.brief",

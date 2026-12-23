@@ -19,6 +19,9 @@ asks first only before it messages someone else. No tool moves money.
 - **Reminders and alarms.** `reminder_set`, `reminder_list`, `reminder_cancel`.
   A reminder is a Pi Durable task that sleeps until it is due, so a restart or a
   kill changes nothing. Tether can only text, it cannot ring the phone.
+- **Routines.** `routine_set`, `routine_list`, `routine_cancel`. A routine runs
+  an instruction on a schedule and texts the answer, the same way a reminder
+  texts its note.
 - **Location.** Find My through Photon's Find My API: `location_request` sends a
   card the owner taps Share on, `location_last` reads the location and its age,
   and `places_nearby` searches around it with OpenStreetMap data. Nothing is stored.
@@ -38,6 +41,7 @@ asks first only before it messages someone else. No tool moves money.
 | --- | --- | --- |
 | `memory_save`, `memory_forget` | notes | no |
 | `reminder_set`, `reminder_list`, `reminder_cancel` | reminders | no |
+| `routine_set`, `routine_list`, `routine_cancel` | routines | no |
 | `location_request`, `location_last`, `places_nearby` | location and nearby places | no |
 | `text_owner`, `time_now` | an extra text, and the date | no |
 | `brief_set`, `brief_off` | change or stop the morning brief | no |
@@ -59,6 +63,24 @@ it, `NO` cancels it, and 24 hours of silence cancels it. `calendar_invite`,
 The `computer_*` tools drive Tether's own Cua Linux Space (`src/computer.ts`): no
 access to Nish's computers, files that stay between conversations, a command timeout
 of 1 to 900 seconds, and a read capped at 100000 bytes.
+
+## Routines
+
+A routine is an instruction Tether runs on a schedule: it hands the instruction
+to the agent like a message from the owner and texts the answer. Text "every
+weekday at 9, check my inbox for invoices and text me the total" to set one
+(`routine_set`), `routine_list` shows them and `routine_cancel` stops one.
+
+The time is 24-hour HH:MM in `TETHER_TIMEZONE` and the frequency is `daily`,
+`weekdays` (Monday to Friday) or `weekly` with the days it runs on. An ISO 8601
+instant with a UTC offset sets the first run instead of a clock time. At most 20
+routines exist at a time.
+
+Each routine is one Pi Durable task (`tether.routine`) that sleeps until its
+next run, like a reminder, so a restart or a kill changes nothing. A run that
+was due while Tether was stopped is skipped, and a run more than 3 hours late
+is skipped too, the same rule as the brief. The log line `routine_run` says a
+routine ran, `routine_skipped` says why it did not.
 
 ## Morning brief
 
