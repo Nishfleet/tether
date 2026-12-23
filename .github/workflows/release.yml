@@ -43,7 +43,7 @@ jobs:
       - name: Stage production files
         run: |
           mkdir stage
-          cp -r dist package.json package-lock.json stage/
+          cp -R dist package.json package-lock.json stage/
           npm ci --omit=dev --ignore-scripts --prefix stage
       - name: Pack deterministic tarball
         run: |
