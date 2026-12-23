@@ -1,4 +1,4 @@
-import { Type } from "@earendil-works/pi-ai";
+import { num, obj, opt, str } from "@earendil-works/pi-schema";
 import { defineDoc, defineTask, type Task } from "@earendil-works/pi-durable";
 import { defineAskFirstTool } from "./approval.ts";
 import { humanInZone } from "./clock.ts";
@@ -100,10 +100,10 @@ export function reminderTools(options: { task: ReminderTask; timeZone: string })
     askFirst: false,
     description:
       "Set a reminder or alarm. Tether texts the owner your `text` at the due time, even after a restart. Give exactly one of `inMinutes` (a number from now) or `at` (ISO 8601 with a UTC offset, for example 2026-10-24T09:00:00+05:30). Call time_now first when you need today's date.",
-    parameters: Type.Object({
-      text: Type.String({ minLength: 1, maxLength: REMINDER_CHARS }),
-      inMinutes: Type.Optional(Type.Number({ minimum: 0, maximum: MAX_MINUTES })),
-      at: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
+    parameters: obj({
+      text: str({ minLength: 1, maxLength: REMINDER_CHARS }),
+      inMinutes: opt(num({ minimum: 0, maximum: MAX_MINUTES })),
+      at: opt(str({ minLength: 1, maxLength: 64 })),
     }),
     replay: "safe",
     execute: async (args, api, context) => {
@@ -137,7 +137,7 @@ export function reminderTools(options: { task: ReminderTask; timeZone: string })
     name: "reminder_list",
     askFirst: false,
     description: "List the pending reminders and alarms with their ids and due times.",
-    parameters: Type.Object({}),
+    parameters: obj({}),
     replay: "safe",
     execute: async (_args, api, context) => {
       const reminders = await api.snapshot(RemindersDoc, context);
@@ -151,7 +151,7 @@ export function reminderTools(options: { task: ReminderTask; timeZone: string })
     name: "reminder_cancel",
     askFirst: false,
     description: "Cancel one pending reminder or alarm by its id, as shown by reminder_list.",
-    parameters: Type.Object({ id: Type.String({ minLength: 1 }) }),
+    parameters: obj({ id: str({ minLength: 1 }) }),
     replay: "safe",
     execute: async (args, api, context) => {
       const removed = await api.commit(async (tx) => {

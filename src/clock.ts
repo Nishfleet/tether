@@ -1,4 +1,4 @@
-import { Type } from "@earendil-works/pi-ai";
+import { obj } from "@earendil-works/pi-schema";
 import { defineAskFirstTool } from "./approval.ts";
 import { text } from "./tool.ts";
 
@@ -53,7 +53,7 @@ export function clockTool(timeZone: string) {
     name: "time_now",
     askFirst: false,
     description: "Get the current date and time in the owner's time zone. Call it before you turn a clock time or a date into the `at` value of reminder_set.",
-    parameters: Type.Object({}),
+    parameters: obj({}),
     replay: "safe",
     execute: async (_args, api) => {
       const now = api.now();

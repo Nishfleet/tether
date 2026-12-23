@@ -1,5 +1,5 @@
-import type { Context } from "@earendil-works/chord";
-import { Type } from "@earendil-works/pi-ai";
+import type { Context } from "@earendil-works/chord/context";
+import { obj, str } from "@earendil-works/pi-schema";
 import { defineDoc, defineTask, type ConversationId, type Task, type TaskRuntime, type Tx } from "@earendil-works/pi-durable";
 import { defineAskFirstTool } from "./approval.ts";
 import { type CalendarOptions, dedupe } from "./calendar/tools.ts";
@@ -226,7 +226,7 @@ export function briefTools(options: { task: BriefTask; timeZone: string }) {
     name: "brief_set",
     askFirst: false,
     description: `Change when Tether texts the daily morning brief (today's calendar, reminders and weather). It is on by default at ${DEFAULT_BRIEF_TIME}. Give the time as 24-hour HH:MM in the owner's time zone (${timeZone}).`,
-    parameters: Type.Object({ time: Type.String({ pattern: TIME_PATTERN }) }),
+    parameters: obj({ time: str({ pattern: TIME_PATTERN }) }),
     replay: "safe",
     execute: async (args, api, context) => {
       const at = api.now();
@@ -239,7 +239,7 @@ export function briefTools(options: { task: BriefTask; timeZone: string }) {
     name: "brief_off",
     askFirst: false,
     description: "Stop the daily morning brief. brief_set turns it on again.",
-    parameters: Type.Object({}),
+    parameters: obj({}),
     replay: "safe",
     execute: async (_args, api, context) => {
       await api.commit((tx) => schedule(tx, task, api.conversationId, api.now(), timeZone, null), context);
