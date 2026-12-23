@@ -1,4 +1,6 @@
 import { defineExtension, type Extension, type Task } from "@earendil-works/pi-durable";
+import { activityTool } from "./activity.ts";
+import type { ActivityStorage } from "./activity.ts";
 import { briefTools, type BriefTask } from "./brief.ts";
 import type { Channel } from "./channel.ts";
 import { clockTool } from "./clock.ts";
@@ -20,6 +22,7 @@ export type AssistOptions = {
   readonly brief: BriefTask;
   readonly links: Links;
   readonly searchApiKey?: string;
+  readonly storage?: ActivityStorage;
 };
 
 export function createAssistExtension(options: AssistOptions): Extension {
@@ -28,6 +31,7 @@ export function createAssistExtension(options: AssistOptions): Extension {
     name: "tether-assist",
     tools: [
       clockTool(options.timeZone),
+      activityTool({ storage: options.storage, timeZone: options.timeZone }),
       ...reminderTools({ task: reminder, timeZone: options.timeZone }),
       ...briefTools({ task: options.brief, timeZone: options.timeZone }),
       ...locationTools({ reply: options.reply, locations: options.channel.locations }),

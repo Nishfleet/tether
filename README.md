@@ -31,6 +31,10 @@ asks first only before it messages someone else. No tool moves money.
 - **Morning brief.** One text every day at 08:00 (`TETHER_TIMEZONE`) with
   today's calendar, reminders due today and the weather where you last were.
   `brief_set` changes the time, `brief_off` stops it.
+- **Activity and pending.** `activity_report` answers what Tether did today
+  (tools run, texts sent, drafts made) and what is still pending (reminders,
+  routines, background jobs and questions waiting for a yes). It reads the
+  existing transcript and tasks rather than keeping a second record.
 
 ## Tools
 
@@ -40,6 +44,7 @@ asks first only before it messages someone else. No tool moves money.
 | `reminder_set`, `reminder_list`, `reminder_cancel` | reminders | no |
 | `location_request`, `location_last`, `places_nearby` | location and nearby places | no |
 | `text_owner`, `time_now` | an extra text, and the date | no |
+| `activity_report` | what Tether did today and what is pending | no |
 | `brief_set`, `brief_off` | change or stop the morning brief | no |
 | `web_search` | a web search, top 5 results | no |
 | `web_read` | one page as plain text | only for a link the owner did not send |
