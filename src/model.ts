@@ -14,10 +14,10 @@ export function routerBaseUrl(base: string): string {
 export const DEFAULT_CONTEXT_WINDOW = 128000;
 export const MAX_OUTPUT_TOKENS = 16384;
 
-export function createModelAccess(options: { baseUrl: string; apiKey: string; group?: string; contextWindow?: number }): { models: Models; ref: ModelRef } {
-  const baseUrl = routerBaseUrl(options.baseUrl);
-  const group = options.group ?? DEFAULT_MODEL_GROUP;
-  const model: Model<"openai-completions"> = {
+export const CHECK_MODEL_SUFFIX = "-check";
+
+function modelFor(group: string, baseUrl: string, contextWindow: number): Model<"openai-completions"> {
+  return {
     id: group,
     name: `LiteLLM ${group} group`,
     api: "openai-completions",
@@ -26,7 +26,7 @@ export function createModelAccess(options: { baseUrl: string; apiKey: string; gr
     reasoning: false,
     input: ["text"],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    contextWindow: options.contextWindow ?? DEFAULT_CONTEXT_WINDOW,
+    contextWindow,
     maxTokens: MAX_OUTPUT_TOKENS,
     compat: {
       supportsStore: false,
@@ -35,6 +35,15 @@ export function createModelAccess(options: { baseUrl: string; apiKey: string; gr
       maxTokensField: "max_tokens",
     },
   };
+}
+
+export function createModelAccess(options: { baseUrl: string; apiKey: string; group?: string; checkGroup?: string; contextWindow?: number }): { models: Models; ref: ModelRef; checkRef: ModelRef } {
+  const baseUrl = routerBaseUrl(options.baseUrl);
+  const group = options.group ?? DEFAULT_MODEL_GROUP;
+  const checkGroup = options.checkGroup ?? `${group}${CHECK_MODEL_SUFFIX}`;
+  const contextWindow = options.contextWindow ?? DEFAULT_CONTEXT_WINDOW;
+  const model = modelFor(group, baseUrl, contextWindow);
+  const checkModel = checkGroup === group ? model : modelFor(checkGroup, baseUrl, contextWindow);
   const provider = createProvider({
     id: PROVIDER_ID,
     name: "LiteLLM router",
@@ -45,10 +54,14 @@ export function createModelAccess(options: { baseUrl: string; apiKey: string; gr
         resolve: async () => ({ auth: { apiKey: options.apiKey }, source: "TETHER_LLM_API_KEY" }),
       },
     },
-    models: [model],
+    models: [model, ...(checkModel === model ? [] : [checkModel])],
     api: openAICompletionsApi(),
   });
   const models = createModels();
   models.setProvider(provider);
-  return { models, ref: { provider: PROVIDER_ID, modelId: group } };
+  return {
+    models,
+    ref: { provider: PROVIDER_ID, modelId: group },
+    checkRef: { provider: PROVIDER_ID, modelId: checkGroup },
+  };
 }

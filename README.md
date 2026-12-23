@@ -31,6 +31,14 @@ asks first only before it messages someone else. No tool moves money.
 - **Morning brief.** One text every day at 08:00 (`TETHER_TIMEZONE`) with
   today's calendar, reminders due today and the weather where you last were.
   `brief_set` changes the time, `brief_off` stops it.
+- **Proactive texts and follow-ups.** A durable watcher checks new mail and
+  calendar changes each minute with incremental Google reads, saves follow-ups
+  and deadlines (`followup_add`, `followup_list`, `followup_cancel`), and texts
+  first only when worth it: awaited mail, a deadline near, or a schedule clash.
+  A cheap check model (`TETHER_CHECK_MODEL_GROUP`) decides, so the main model's
+  cap is not spent on checks. `proactive_set` changes the daily limit (default
+  4) and quiet hours (default 22:00-07:00). Proactive work may save drafts but
+  never sends to anyone but the owner.
 
 ## Tools
 
@@ -41,6 +49,8 @@ asks first only before it messages someone else. No tool moves money.
 | `location_request`, `location_last`, `places_nearby` | location and nearby places | no |
 | `text_owner`, `time_now` | an extra text, and the date | no |
 | `brief_set`, `brief_off` | change or stop the morning brief | no |
+| `followup_add`, `followup_list`, `followup_cancel` | follow-ups and deadlines | no |
+| `proactive_set` | daily limit and quiet hours for proactive texts | no |
 | `web_search` | a web search, top 5 results | no |
 | `web_read` | one page as plain text | only for a link the owner did not send |
 | `calendar_list`, `calendar_create` | read and add your own events | no |
@@ -69,6 +79,45 @@ sent while Tether is stopped, and a brief more than 3 hours late is skipped.
 Text "brief at 7:30" or "stop the brief" to change it (`brief_set`, `brief_off`).
 It is one Pi Durable task (`tether.brief`) that sleeps until the next brief
 time, like a reminder, so a restart or a kill changes nothing.
+
+## Proactive texts and follow-ups
+
+One Pi Durable task (`tether.proactive`) sleeps until the next look (each
+minute), so a restart or a kill changes nothing. It reads mail and calendar
+incrementally: Gmail `users.history.list` from the last `historyId` and Google
+Calendar `events.list` with a `syncToken`; iCloud calendars fall back to a
+local event snapshot. Both cursors and every item already seen are durable, so
+redelivery, a restart or a repeated poll never texts twice. Nothing new calls
+no model and sends no text.
+
+A cheaper router group, `TETHER_CHECK_MODEL_GROUP` (default
+`<TETHER_MODEL_GROUP>-check`, so `tether-check`), makes the "is this worth a
+text?" call, so the main model's cap is not spent on checks. The router still
+owns both groups' daily caps. A new mail or calendar event, or a saved
+follow-up that is due within an hour, is sent to the check model together with
+the nearby calendar; it answers with one short text or silence, and optionally
+a draft email. Tether only saves drafts, never sends them, and proactive texts
+go only to the owner. Every item looked at and skipped is logged as
+`proactive_skipped` with its id and reason (such as `duplicate`, `quiet_hours`,
+`daily_limit`, `not_worth`, `model_failed` or `stopped`).
+
+- **Follow-ups.** `followup_add` saves an awaited thing or deadline with an
+  optional mail match or due time; `followup_list` shows them and
+  `followup_cancel` cancels one. New mail that matches, or a deadline within an
+  hour, can wake the check model. The assistant saves them when you mention
+  something you are waiting on or a deadline.
+- **Clashes.** A new event or follow-up that overlaps a calendar event is sent
+  to the check model with that nearby event, so Tether can text once about the
+  clash; the same event is never reported again.
+- **Limits.** Up to 4 proactive texts per day (your `TETHER_TIMEZONE` day),
+  with quiet hours 22:00-07:00 by default. `proactive_set` changes the daily
+  limit (0 turns proactive texts off) and quiet hours (`quietStart` and
+  `quietEnd`, or `quietHours` as `22:00-07:00` or `off`). A new mail or event
+  skipped for quiet hours or the daily limit is logged and not sent later; a
+  saved deadline stays due and is checked at the next allowed window.
+- **STOP.** While stopped no source is checked and no model runs; a due check
+  or deadline is dropped and logged, and `RESUME` starts fresh from a new
+  baseline rather than catching up.
 
 ## Model
 
@@ -122,6 +171,7 @@ state is one SQLite file, `tether.sqlite`, in the state directory.
 | `TETHER_LLM_API_KEY` | yes | the router virtual key |
 | `PHOTON_PROJECT_ID`, `PHOTON_PROJECT_SECRET` | yes | Photon Spectrum project |
 | `TETHER_MODEL_GROUP` | no | router model group, default `tether` |
+| `TETHER_CHECK_MODEL_GROUP` | no | cheaper router group for proactive checks, default `<TETHER_MODEL_GROUP>-check` (`tether-check`); caps stay on the router |
 | `TETHER_LLM_BASE_URL` | no | router URL, default `http://127.0.0.1:4000`; `/v1` is appended unless the path already ends in it |
 | `TETHER_TIMEZONE` | no | IANA zone for reminder times, default `Asia/Kolkata` |
 | `TETHER_STATE_DIR` | no | state directory; falls back to `STATE_DIRECTORY`, which systemd sets to `/var/lib/tether` |

@@ -2,12 +2,15 @@ import { gmail, type gmail_v1 } from "@googleapis/gmail";
 import { OAuth2Client } from "google-auth-library";
 import type { GoogleConfig } from "../calendar/config.ts";
 import type { GoogleEndpoints } from "../calendar/google.ts";
-import type { EmailBackend, EmailMessage, EmailSummary, NewEmail } from "./types.ts";
+import type { EmailBackend, EmailMessage, EmailSummary, EmailWatch, NewEmail } from "./types.ts";
 
 export const GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose"] as const;
 
 const MAX_RESULTS = 10;
+const MAX_HISTORY_PAGES = 10;
+const MAX_HISTORY_RESULTS = 500;
 const SEARCH_HEADERS = ["From", "Subject"];
+const SKIP_LABELS = new Set(["SENT", "DRAFT", "TRASH", "SPAM"]);
 
 function header(item: gmail_v1.Schema$Message, name: string): string {
   const found = item.payload?.headers?.find((entry) => entry.name?.toLowerCase() === name.toLowerCase());
@@ -87,10 +90,74 @@ export function gmailBackend(config: GoogleConfig, endpoints: GoogleEndpoints = 
     return { id, ...named(item), date: sentAt(item), body };
   };
 
+  const summary = async (id: string): Promise<EmailSummary> => {
+    const item = (await client.users.messages.get({ userId: "me", id, format: "metadata", metadataHeaders: SEARCH_HEADERS })).data;
+    return { id, ...named(item), date: sentAt(item), snippet: item.snippet ?? "" };
+  };
+
+  const watch = async (cursor: string | null): Promise<EmailWatch> => {
+    const profile = (await client.users.getProfile({ userId: "me" })).data;
+    const current = profile.historyId === undefined || profile.historyId === null ? "" : String(profile.historyId);
+    if (!current) throw new Error("Gmail profile has no historyId");
+    if (cursor === null) return { nextCursor: current, items: [] };
+    const ids = new Set<string>();
+    let latest = cursor;
+    let sawLatest = false;
+    let pageToken: string | undefined;
+    try {
+      for (let pages = 0; pages < MAX_HISTORY_PAGES; pages += 1) {
+        const page = await client.users.history.list({
+          userId: "me",
+          startHistoryId: cursor,
+          historyTypes: ["messageAdded"],
+          maxResults: MAX_HISTORY_RESULTS,
+          ...(pageToken ? { pageToken } : {}),
+        });
+        for (const entry of page.data.history ?? []) {
+          const added = entry.messagesAdded ?? [];
+          if (added.length > 0) {
+            for (const item of added) {
+              const message = item.message;
+              if (!message?.id) continue;
+              const labels = new Set(message.labelIds ?? []);
+              if ([...SKIP_LABELS].some((label) => labels.has(label))) continue;
+              ids.add(message.id);
+            }
+          } else {
+            for (const message of entry.messages ?? []) {
+              if (!message?.id) continue;
+              const labels = new Set(message.labelIds ?? []);
+              if ([...SKIP_LABELS].some((label) => labels.has(label))) continue;
+              ids.add(message.id);
+            }
+          }
+        }
+        if (page.data.historyId) {
+          latest = page.data.historyId;
+          sawLatest = true;
+        }
+        pageToken = page.data.nextPageToken ?? undefined;
+        if (!pageToken) break;
+      }
+    } catch (error) {
+      const detail = error as { code?: unknown; status?: unknown; response?: { status?: unknown } };
+      const status = Number(detail.code) || Number(detail.status) || Number(detail.response?.status);
+      const message = error instanceof Error ? error.message : "";
+      if (status === 404 || status === 410 || /historyId|not found|\b(404|410)\b/i.test(message)) return { nextCursor: current, items: [] };
+      throw error;
+    }
+    if (!sawLatest) latest = current;
+    const found = [...ids].slice(0, 100);
+    const items = await Promise.all(found.map(summary));
+    if (found.length < ids.size) latest = current;
+    return { nextCursor: latest, items };
+  };
+
   return {
     source: "google",
     search,
     read,
+    watch,
     draft: async (email) => {
       await client.users.drafts.create({ userId: "me", requestBody: { message: { raw: raw(email) } } });
     },

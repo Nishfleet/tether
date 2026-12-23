@@ -32,10 +32,16 @@ export type NewPerson = {
   readonly email: string | undefined;
 };
 
+export type CalendarWatch = {
+  readonly tokens: Record<string, string>;
+  readonly events: readonly CalendarEvent[];
+};
+
 export interface CalendarBackend {
   readonly source: SourceName;
   list(from: Date, to: Date): Promise<CalendarEvent[]>;
   create(event: NewEvent): Promise<void>;
+  watch?(tokens: Record<string, string> | null): Promise<CalendarWatch>;
 }
 
 export interface ContactsBackend {
