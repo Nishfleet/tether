@@ -3,6 +3,7 @@ import { defineAskFirstTool } from "./approval.ts";
 import { text } from "./tool.ts";
 
 export const DEFAULT_TIME_ZONE = "Asia/Kolkata";
+export const TIME_PATTERN = "^([01]\\d|2[0-3]):[0-5]\\d$";
 
 export function isTimeZone(value: string): boolean {
   try {
