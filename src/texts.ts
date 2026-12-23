@@ -1,4 +1,4 @@
-import { Type } from "@earendil-works/pi-ai";
+import { obj, str } from "@earendil-works/pi-schema";
 import { defineAskFirstTool } from "./approval.ts";
 import type { Channel } from "./channel.ts";
 import { StateDoc } from "./docs.ts";
@@ -14,7 +14,7 @@ export function textOwnerTool(options: { channel: Channel; log: Log }) {
     name: "text_owner",
     askFirst: false,
     description: `Text the owner one extra message right now, before your final answer. Use it to send a long answer in parts: call it once for each part in order, then write the last part as your final answer. At most ${TEXT_CHARS} characters each.`,
-    parameters: Type.Object({ text: Type.String({ minLength: 1, maxLength: TEXT_CHARS }) }),
+    parameters: obj({ text: str({ minLength: 1, maxLength: TEXT_CHARS }) }),
     executionMode: "sequential",
     execute: async (args, api, context) => {
       const space = (await api.snapshot(OwnerDoc, context))?.space;

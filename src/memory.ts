@@ -1,4 +1,4 @@
-import { Type } from "@earendil-works/pi-ai";
+import { obj, str } from "@earendil-works/pi-schema";
 import { defineExtension, section, type Extension } from "@earendil-works/pi-durable";
 import { defineAskFirstTool } from "./approval.ts";
 import { MemoryDoc, NOTE_CHARS, NOTE_LIMIT } from "./docs.ts";
@@ -8,7 +8,7 @@ const save = defineAskFirstTool({
   name: "memory_save",
   askFirst: false,
   description: `Save one short note to your own long-term memory so you still know it in later conversations. At most ${NOTE_CHARS} characters.`,
-  parameters: Type.Object({ note: Type.String({ minLength: 1, maxLength: NOTE_CHARS }) }),
+  parameters: obj({ note: str({ minLength: 1, maxLength: NOTE_CHARS }) }),
   replay: "safe",
   execute: async (args, api, context) => {
     const outcome = await api.commit(async (tx) => {
@@ -35,7 +35,7 @@ const forget = defineAskFirstTool({
   name: "memory_forget",
   askFirst: false,
   description: "Delete one saved note by its id, as shown in your memory.",
-  parameters: Type.Object({ id: Type.String({ minLength: 1 }) }),
+  parameters: obj({ id: str({ minLength: 1 }) }),
   replay: "safe",
   execute: async (args, api, context) => {
     const removed = await api.commit(async (tx) => {

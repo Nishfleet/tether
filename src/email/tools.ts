@@ -1,4 +1,4 @@
-import { Type } from "@earendil-works/pi-ai";
+import { obj, str } from "@earendil-works/pi-schema";
 import { defineExtension, section, type Extension } from "@earendil-works/pi-durable";
 import { defineAskFirstTool } from "../approval.ts";
 import { failure, text } from "../tool.ts";
@@ -59,7 +59,7 @@ export function createEmailExtension(options: EmailOptions): Extension {
     name: "email_search",
     askFirst: false,
     description: `Search the person's Gmail, newest first, with a Gmail search such as "from:asha@example.test" or "is:unread". Returns short summaries; read one with email_read.`,
-    parameters: Type.Object({ query: Type.String({ minLength: 1, maxLength: 200 }) }),
+    parameters: obj({ query: str({ minLength: 1, maxLength: 200 }) }),
     replay: "safe",
     execute: async (args) => {
       let found: EmailSummary[];
@@ -77,7 +77,7 @@ export function createEmailExtension(options: EmailOptions): Extension {
     name: "email_read",
     askFirst: false,
     description: "Read one email in full by its id from email_search.",
-    parameters: Type.Object({ id: Type.String({ minLength: 1, maxLength: 200 }) }),
+    parameters: obj({ id: str({ minLength: 1, maxLength: 200 }) }),
     replay: "safe",
     execute: async (args) => {
       let email: EmailMessage;
@@ -96,10 +96,10 @@ export function createEmailExtension(options: EmailOptions): Extension {
     name: "email_draft",
     askFirst: false,
     description: "Save an email in the person's Gmail drafts without sending it. Nobody receives a draft.",
-    parameters: Type.Object({
-      to: Type.String({ minLength: 3, maxLength: 200, description: "Email address of the recipient" }),
-      subject: Type.String({ minLength: 1, maxLength: SUBJECT_CHARS }),
-      body: Type.String({ minLength: 1, maxLength: BODY_CHARS }),
+    parameters: obj({
+      to: str({ minLength: 3, maxLength: 200, description: "Email address of the recipient" }),
+      subject: str({ minLength: 1, maxLength: SUBJECT_CHARS }),
+      body: str({ minLength: 1, maxLength: BODY_CHARS }),
     }),
     replay: "unsafe",
     execute: async (args) => {
@@ -119,10 +119,10 @@ export function createEmailExtension(options: EmailOptions): Extension {
     askFirst: (args) =>
       `Send an email from your Gmail to ${oneLine(args.to, NAME_CHARS)} — ${oneLine(args.subject, TITLE_CHARS)}.`,
     description: "Send an email from the person's Gmail to someone else. This asks the person for approval first.",
-    parameters: Type.Object({
-      to: Type.String({ minLength: 3, maxLength: 200, description: "Email address of the recipient" }),
-      subject: Type.String({ minLength: 1, maxLength: SUBJECT_CHARS }),
-      body: Type.String({ minLength: 1, maxLength: BODY_CHARS }),
+    parameters: obj({
+      to: str({ minLength: 3, maxLength: 200, description: "Email address of the recipient" }),
+      subject: str({ minLength: 1, maxLength: SUBJECT_CHARS }),
+      body: str({ minLength: 1, maxLength: BODY_CHARS }),
     }),
     replay: "unsafe",
     execute: async (args) => {

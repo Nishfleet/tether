@@ -1,6 +1,6 @@
 import { withAbortSignal } from "@earendil-works/chord/context";
 import { defineTask, type EntryId, type Task, type TaskRuntime } from "@earendil-works/pi-durable";
-import type { Context } from "@earendil-works/chord";
+import type { Context } from "@earendil-works/chord/context";
 import type { Channel } from "./channel.ts";
 import { CapsDoc, StateDoc } from "./docs.ts";
 import type { Log } from "./log.ts";

@@ -1,7 +1,7 @@
 import { promises as dns, type LookupAddress } from "node:dns";
 import { BlockList, isIP, type LookupFunction } from "node:net";
 import { Readability } from "@mozilla/readability";
-import { Type } from "@earendil-works/pi-ai";
+import { obj, str as string } from "@earendil-works/pi-schema";
 import { parseHTML } from "linkedom";
 import { Agent } from "undici";
 import type { Log } from "./log.ts";
@@ -238,7 +238,7 @@ export function webTools(options: { fetch: Fetch; userAgent: string; log: Log; l
     name: "web_search",
     askFirst: false,
     description: "Search the web. Returns the top results with a title, a link, the date and a short snippet. Read a result in full with web_read.",
-    parameters: Type.Object({ query: Type.String({ minLength: 1, maxLength: 200 }) }),
+    parameters: obj({ query: string({ minLength: 1, maxLength: 200 }) }),
     replay: "safe",
     execute: async (args) => {
       if (searchApiKey === undefined) return failure("Web search is not set up: TETHER_SEARCH_API_KEY is missing.");
@@ -256,7 +256,7 @@ export function webTools(options: { fetch: Fetch; userAgent: string; log: Log; l
   const read = defineAskFirstTool({
     name: "web_read",
     description: `Read a web page as plain text, the first ${MAX_PAGE_CHARS} characters. Pass a full http or https link from the person's text or from web_search; any other link asks the person first.`,
-    parameters: Type.Object({ url: Type.String({ minLength: 1, maxLength: 2000 }) }),
+    parameters: obj({ url: string({ minLength: 1, maxLength: 2000 }) }),
     replay: "safe",
     askFirst: (args) => {
       const target = pageTarget(args.url);

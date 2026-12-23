@@ -1,5 +1,6 @@
-import type { Context, JsonValue } from "@earendil-works/chord";
-import type { Static, TSchema } from "@earendil-works/pi-ai";
+import type { Context } from "@earendil-works/chord/context";
+import type { JsonValue } from "@earendil-works/chord/json";
+import type { Schema, Static } from "@earendil-works/pi-schema";
 import {
   defineDoc,
   defineExtension,
@@ -17,7 +18,7 @@ import { OwnerDoc } from "./owner.ts";
 
 export type AskFirst<Args = Record<string, unknown>> = true | ((args: Args) => string | undefined);
 
-export type GuardedTool<P extends TSchema = TSchema, D extends JsonValue = JsonValue> = ToolRegistration<P, D> & {
+export type GuardedTool<P extends Schema = Schema, D extends JsonValue = JsonValue> = ToolRegistration<P, D> & {
   readonly askFirst: AskFirst<Static<P>> | false;
 };
 
@@ -25,7 +26,7 @@ export type AnyGuardedTool = ToolRegistration & {
   readonly askFirst: true | false | ((args: never) => string | undefined);
 };
 
-export function defineAskFirstTool<P extends TSchema, D extends JsonValue = JsonValue>(tool: GuardedTool<P, D>): GuardedTool<P, D> {
+export function defineAskFirstTool<P extends Schema, D extends JsonValue = JsonValue>(tool: GuardedTool<P, D>): GuardedTool<P, D> {
   return tool;
 }
 

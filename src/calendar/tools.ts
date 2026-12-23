@@ -1,4 +1,4 @@
-import { Type } from "@earendil-works/pi-ai";
+import { arr, obj, oneOf, opt, str } from "@earendil-works/pi-schema";
 import { defineExtension, section, type Extension } from "@earendil-works/pi-durable";
 import { defineAskFirstTool } from "../approval.ts";
 import { addDays, describeWhen, isoDay, MAX_SPAN_DAYS, parseWhen, spanDays } from "./time.ts";
@@ -17,7 +17,7 @@ const MAX_PEOPLE = 20;
 const text = (value: string) => ({ output: [{ type: "text" as const, text: value }] });
 const failure = (value: string) => ({ ...text(value), isError: true });
 
-const sourceChoice = Type.Optional(Type.Union([Type.Literal("google"), Type.Literal("icloud")], { description: "Which account to use. Leave out to use the first one connected." }));
+const sourceChoice = opt(oneOf(["google", "icloud"], { description: "Which account to use. Leave out to use the first one connected." }));
 
 function describe(error: unknown): string {
   return error instanceof Error && error.name !== "Error" ? error.name : error instanceof Error ? error.message.slice(0, 120) : "unknown error";
@@ -68,9 +68,9 @@ export function createCalendarExtension(options: CalendarOptions): Extension {
     name: "calendar_list",
     askFirst: false,
     description: `Read the person's calendar events between two times, merged from every connected account (${zones}). Times without an offset are in ${timezone}. A date such as 2026-10-24 as the end means the end of that day.`,
-    parameters: Type.Object({
-      from: Type.String({ minLength: 8, description: "Start, like 2026-10-24 or 2026-10-24T09:00" }),
-      to: Type.String({ minLength: 8, description: "End, like 2026-10-24 (whole day) or 2026-10-24T18:00" }),
+    parameters: obj({
+      from: str({ minLength: 8, description: "Start, like 2026-10-24 or 2026-10-24T09:00" }),
+      to: str({ minLength: 8, description: "End, like 2026-10-24 (whole day) or 2026-10-24T18:00" }),
     }),
     replay: "safe",
     execute: async (args) => {
@@ -119,10 +119,10 @@ export function createCalendarExtension(options: CalendarOptions): Extension {
   };
 
   const eventFields = {
-    title: Type.String({ minLength: 1, maxLength: 200 }),
-    start: Type.String({ minLength: 8, description: "Start, like 2026-10-24 (all day) or 2026-10-24T13:00" }),
-    end: Type.Optional(Type.String({ minLength: 8, description: "End in the same form as the start. Leave out for one hour, or one day if all day. For an all day event the end date is the last day." })),
-    location: Type.Optional(Type.String({ maxLength: 200 })),
+    title: str({ minLength: 1, maxLength: 200 }),
+    start: str({ minLength: 8, description: "Start, like 2026-10-24 (all day) or 2026-10-24T13:00" }),
+    end: opt(str({ minLength: 8, description: "End in the same form as the start. Leave out for one hour, or one day if all day. For an all day event the end date is the last day." })),
+    location: opt(str({ maxLength: 200 })),
     calendar: sourceChoice,
   };
 
@@ -130,7 +130,7 @@ export function createCalendarExtension(options: CalendarOptions): Extension {
     name: "calendar_create",
     askFirst: false,
     description: `Add an event to the person's own calendar with nobody else invited. Times without an offset are in ${timezone}. To invite other people use calendar_invite.`,
-    parameters: Type.Object(eventFields),
+    parameters: obj(eventFields),
     execute: async (args) => reportCreate(pick(backends.calendar, args.calendar), buildEvent(args, []), args.calendar ?? backends.calendar[0]?.source ?? "calendar"),
   });
 
@@ -138,7 +138,7 @@ export function createCalendarExtension(options: CalendarOptions): Extension {
     name: "calendar_invite",
     askFirst: true,
     description: `Add an event and send an invitation to other people by email. This asks the person for approval first. Times without an offset are in ${timezone}.`,
-    parameters: Type.Object({ ...eventFields, attendees: Type.Array(Type.String({ minLength: 3, maxLength: 200 }), { minItems: 1, maxItems: 20, description: "Email addresses of the guests" }) }),
+    parameters: obj({ ...eventFields, attendees: arr(str({ minLength: 3, maxLength: 200 }), { minItems: 1, maxItems: 20, description: "Email addresses of the guests" }) }),
     execute: async (args) => {
       const bad = args.attendees.find((email) => !EMAIL.test(email));
       if (bad) return failure("Every guest must be a plain email address.");
@@ -150,7 +150,7 @@ export function createCalendarExtension(options: CalendarOptions): Extension {
     name: "contacts_find",
     askFirst: false,
     description: `Look up people in the person's contacts (${backends.contacts.map((backend) => backend.source).join(" and ") || "none"}) by part of a name, phone number or email.`,
-    parameters: Type.Object({ query: Type.String({ minLength: 2, maxLength: 100 }) }),
+    parameters: obj({ query: str({ minLength: 2, maxLength: 100 }) }),
     replay: "safe",
     execute: async (args) => {
       if (backends.contacts.length === 0) return failure("No contacts account is connected.");
@@ -181,10 +181,10 @@ export function createCalendarExtension(options: CalendarOptions): Extension {
     name: "contacts_add",
     askFirst: false,
     description: "Save a new contact with a name and a phone number or an email.",
-    parameters: Type.Object({
-      name: Type.String({ minLength: 1, maxLength: 100 }),
-      phone: Type.Optional(Type.String({ minLength: 3, maxLength: 40 })),
-      email: Type.Optional(Type.String({ minLength: 3, maxLength: 200 })),
+    parameters: obj({
+      name: str({ minLength: 1, maxLength: 100 }),
+      phone: opt(str({ minLength: 3, maxLength: 40 })),
+      email: opt(str({ minLength: 3, maxLength: 200 })),
       contacts: sourceChoice,
     }),
     execute: async (args) => {

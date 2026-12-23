@@ -122,7 +122,7 @@ export async function startTether(options: TetherOptions): Promise<Tether> {
       settings: { afterFailedRun: "continue", ...options.settings },
       ...(options.now ? { now: options.now } : {}),
       ...(options.setTimer ? { setTimer: options.setTimer } : {}),
-      onReport: (error, info) => log("harness_report", { type: info.type, error: error instanceof Error ? error.name : "unknown" }),
+      onReport: (report) => log("harness_report", { type: report.kind, error: report.error instanceof Error ? report.error.name : "unknown" }),
     },
     context,
   );
@@ -220,7 +220,7 @@ export async function startTether(options: TetherOptions): Promise<Tether> {
     if (!stopping) throw new Error("channel ended");
   };
   const failed = harness.closed.then((end) => {
-    if (end.reason === "failed") throw new Error("storage failed");
+    if (end.kind === "failed") throw new Error("storage failed");
   });
   const done = Promise.race([consume(), failed]);
 

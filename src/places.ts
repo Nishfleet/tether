@@ -1,4 +1,4 @@
-import { Type } from "@earendil-works/pi-ai";
+import { int, obj, opt, str as string } from "@earendil-works/pi-schema";
 import { defineAskFirstTool } from "./approval.ts";
 import type { Dispatcher } from "undici";
 import type { Log } from "./log.ts";
@@ -147,10 +147,10 @@ export function placesTool(options: { fetch: Fetch; userAgent: string; log: Log;
     askFirst: false,
     description:
       "Find places near the owner, such as coffee shops, pharmacies or restaurants, from a free read-only OpenStreetMap lookup. By default it searches around the last location the owner shared (see location_request). Pass `near` with a place name to search around that place instead. Results are sorted by distance.",
-    parameters: Type.Object({
-      query: Type.String({ minLength: 1, maxLength: 80 }),
-      near: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
-      radiusMeters: Type.Optional(Type.Integer({ minimum: 100, maximum: MAX_RADIUS_METERS })),
+    parameters: obj({
+      query: string({ minLength: 1, maxLength: 80 }),
+      near: opt(string({ minLength: 1, maxLength: 120 })),
+      radiusMeters: opt(int({ minimum: 100, maximum: MAX_RADIUS_METERS })),
     }),
     replay: "safe",
     execute: async (args, api) => {

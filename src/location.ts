@@ -1,4 +1,4 @@
-import { Type } from "@earendil-works/pi-ai";
+import { obj } from "@earendil-works/pi-schema";
 import { type Task } from "@earendil-works/pi-durable";
 import { defineAskFirstTool } from "./approval.ts";
 import type { Locations } from "./channel.ts";
@@ -47,7 +47,7 @@ export function locationTools(options: { reply: Task<ReplyInput, ReplyState, nul
     askFirst: false,
     description:
       "Ask the owner to share their location. It sends a Find My request card in the chat, and the owner taps Share. Use it when you need to know where they are, for example before a nearby-places search with no known location. The request is already sent, so do not repeat the steps. Their location is readable only after they accept.",
-    parameters: Type.Object({}),
+    parameters: obj({}),
     execute: async (_args, api, context) => {
       const space = (await api.snapshot(OwnerDoc, context))?.space;
       if (!space) return failure("No chat to text yet.");
@@ -66,7 +66,7 @@ export function locationTools(options: { reply: Task<ReplyInput, ReplyState, nul
     name: "location_last",
     askFirst: false,
     description: "Read where the owner is from Find My, with how long ago it was. Nothing comes back unless they are sharing.",
-    parameters: Type.Object({}),
+    parameters: obj({}),
     replay: "safe",
     execute: async (_args, api) => {
       const found = await locations?.current();

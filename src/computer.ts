@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { Type } from "@earendil-works/pi-ai";
+import { int, obj, opt, str } from "@earendil-works/pi-schema";
 import { type AnyGuardedTool, defineAskFirstTool } from "./approval.ts";
 import type { ProcessOutput, SpacesdClientLike } from "@trycua/cua";
 import type { ComputerConfig } from "./config.ts";
@@ -109,9 +109,9 @@ export function createComputer(config: ComputerConfig, log: Log, deps: ComputerD
     askFirst: false,
     description:
       "Run a shell command in your own computer: a persistent Linux machine that keeps its files between conversations. Returns the exit code, stdout and stderr. It is separate from Nish's own computers.",
-    parameters: Type.Object({
-      command: Type.String({ minLength: 1 }),
-      timeoutSec: Type.Optional(Type.Integer({ minimum: 1, maximum: MAX_TIMEOUT_SEC })),
+    parameters: obj({
+      command: str({ minLength: 1 }),
+      timeoutSec: opt(int({ minimum: 1, maximum: MAX_TIMEOUT_SEC })),
     }),
     replay: "unsafe",
     execute: (args) =>
@@ -125,7 +125,7 @@ export function createComputer(config: ComputerConfig, log: Log, deps: ComputerD
     name: "computer_write",
     askFirst: false,
     description: "Write a text file in your own computer, replacing it if it exists.",
-    parameters: Type.Object({ path: Type.String({ minLength: 1 }), content: Type.String() }),
+    parameters: obj({ path: str({ minLength: 1 }), content: str() }),
     replay: "unsafe",
     execute: (args) =>
       attempt(async (own) => {
@@ -138,7 +138,7 @@ export function createComputer(config: ComputerConfig, log: Log, deps: ComputerD
     name: "computer_read",
     askFirst: false,
     description: `Read a text file from your own computer. Shows at most ${READ_BYTES} bytes.`,
-    parameters: Type.Object({ path: Type.String({ minLength: 1 }) }),
+    parameters: obj({ path: str({ minLength: 1 }) }),
     replay: "safe",
     execute: (args) =>
       attempt(async (own) => {
