@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import type { Context } from "@earendil-works/chord/context";
+import type { JsonValue } from "@earendil-works/chord/json";
+import type { Cursor, EntryRecord, Page, TaskRecord } from "@earendil-works/pi-durable";
 import { obj } from "@earendil-works/pi-schema";
+import { buildActivityReport, type ActivityStorage } from "../src/activity.ts";
 import { ApprovalDoc, defineAskFirstTool } from "../src/approval.ts";
 import type { EmailBackend, EmailMessage, NewEmail } from "../src/email/types.ts";
 import { text } from "../src/tool.ts";
@@ -96,7 +100,7 @@ describe("activity report", () => {
     const toolMessage = request?.messages.findLast((message) => message.role === "tool");
     const report = String(toolMessage?.content ?? "");
     assert.match(report, /^Done today \(Sat, 24 Oct 2026\):/);
-    assert.match(report, /Set reminder r1: "call mum" for Sat, 24 Oct 2026, 11:00 \(Asia\/Kolkata\)/);
+    assert.match(report, /Set reminder: "call mum"/);
     assert.match(report, /Searched the web for "kombucha"/);
     assert.match(report, /Drafted email to asha@example\.test: Lunch/);
     assert.match(report, /Texted you: Set\./);
@@ -118,5 +122,67 @@ describe("activity report", () => {
     assert.match(pendingReport, /Morning brief: daily at 08:00 \(Asia\/Kolkata\)/);
     assert.match(pendingReport, /Waiting for YES: Send an email to bob@example\.test — Lunch\./);
     assert.equal(rig.texts().at(-1), "Still open.");
+  });
+});
+
+const ZONE = "Asia/Kolkata";
+const START = Date.UTC(2026, 9, 23, 18, 30);
+
+const entryAt = (id: number, at: number): EntryRecord => ({
+  id: id as EntryRecord["id"],
+  conversationId: 1 as EntryRecord["conversationId"],
+  kind: "pi.toolResult",
+  model: [{ role: "toolResult", toolCallId: `call${id}`, toolName: "time_now", content: [], isError: false, timestamp: at }],
+});
+
+const entryPage = (entries: EntryRecord[], cursor: Cursor | undefined): Page<EntryRecord, Cursor> => {
+  const after = cursor?.after;
+  const start = typeof after === "number" ? entries.findIndex((entry) => entry.id === after) + 1 : 0;
+  const items = entries.slice(start, start + 2);
+  const last = items.at(-1)?.id;
+  return last === undefined ? { items } : { items, next: { after: last } };
+};
+
+const taskPage = (tasks: TaskRecord<JsonValue, JsonValue, JsonValue>[], cursor: Cursor | undefined): Page<TaskRecord<JsonValue, JsonValue, JsonValue>, Cursor> => {
+  const after = cursor?.after;
+  const start = typeof after === "number" ? tasks.findIndex((task) => task.id === after) + 1 : 0;
+  const items = tasks.slice(start, start + 2);
+  const last = items.at(-1)?.id;
+  return last === undefined ? { items } : { items, next: { after: last } };
+};
+
+describe("activity report scans", () => {
+  it("stops paging once a page holds nothing newer than the start of today", async () => {
+    const entries = [entryAt(30, NOW), entryAt(20, NOW - 1000), entryAt(10, START - 60_000), entryAt(5, START - 120_000)];
+    const tasks: TaskRecord<JsonValue, JsonValue, JsonValue>[] = [];
+    let entryPages = 0;
+    let replyPages = 0;
+    const storage: ActivityStorage = {
+      scanEntries: async (_query, _limit, cursor, _context) => {
+        entryPages += 1;
+        return entryPage(entries, cursor);
+      },
+      scanTasks: async (query, _limit, cursor, _context) => {
+        if (query.kind === "tether.reply") replyPages += 1;
+        return taskPage(tasks, cursor);
+      },
+      task: async () => undefined,
+      submissionByRequest: async () => undefined,
+      entry: async () => undefined,
+    };
+    const report = await buildActivityReport({
+      storage,
+      conversationId: 1 as never,
+      taskId: 1 as never,
+      now: NOW,
+      timeZone: ZONE,
+      approval: undefined,
+      reminders: undefined,
+      brief: undefined,
+      context: {} as Context,
+    });
+    assert.match(report, /Checked the time/);
+    assert.equal(entryPages, 2, "it stops after the page that reaches the start of today");
+    assert.equal(replyPages, 1);
   });
 });

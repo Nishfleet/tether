@@ -54,7 +54,11 @@ const numberField = (value: unknown, key: string): number | undefined => {
   return typeof found === "number" ? found : undefined;
 };
 
-async function scanPages<T>(read: (cursor: Cursor | undefined) => Promise<Page<T, Cursor>>, limit: number): Promise<T[]> {
+async function scanPages<T>(
+  read: (cursor: Cursor | undefined) => Promise<Page<T, Cursor>>,
+  limit: number,
+  stop?: (items: readonly T[]) => boolean,
+): Promise<T[]> {
   const all: T[] = [];
   let cursor: Cursor | undefined;
   while (all.length < limit) {
@@ -62,9 +66,26 @@ async function scanPages<T>(read: (cursor: Cursor | undefined) => Promise<Page<T
     all.push(...page.items);
     cursor = page.next;
     if (cursor === undefined || page.items.length === 0) break;
+    if (stop !== undefined && stop(page.items)) break;
   }
   return all.slice(0, limit);
 }
+
+const entryTime = (entry: EntryRecord): number | undefined => {
+  let newest: number | undefined;
+  for (const message of entry.model ?? []) {
+    const at = (message as { readonly timestamp?: number }).timestamp;
+    if (typeof at !== "number") continue;
+    if (newest === undefined || at > newest) newest = at;
+  }
+  return newest;
+};
+
+const nothingNewerThan = <T>(timeOf: (item: T) => number | undefined, start: number) => (items: readonly T[]): boolean =>
+  items.every((item) => {
+    const at = timeOf(item);
+    return at !== undefined && at < start;
+  });
 
 const toolResultText = (message: ToolResultMessage) =>
   message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
@@ -97,10 +118,8 @@ function describeTool(name: string, args: unknown, output: string, isError: bool
       return isError ? fail("Could not check the time") : "Checked the time";
     case "reminder_set": {
       const body = flat(arg("text") ?? "", 120);
-      const match = /^Reminder (\S+) set for (.+?)\. I will/.exec(output.trim());
       if (isError) return fail(`Could not set reminder${body ? ` "${body}"` : ""}`);
-      if (match) return `Set reminder ${match[1]}: "${body}" for ${match[2]}`;
-      return `Set reminder: "${body}"`;
+      return body === "" ? "Set reminder" : `Set reminder: "${body}"`;
     }
     case "reminder_list":
       return isError ? fail("Could not list reminders") : "Checked pending reminders";
@@ -278,6 +297,7 @@ export async function buildActivityReport(options: {
   const entries = await scanPages(
     (cursor) => storage.scanEntries({ conversationId, order: "descending" }, 200, cursor, context),
     ENTRY_SCAN_LIMIT,
+    nothingNewerThan(entryTime, start),
   );
   const recent = [...entries].reverse();
   const calls = assistantCalls(recent);
@@ -301,6 +321,7 @@ export async function buildActivityReport(options: {
   const replies = await scanPages(
     (cursor) => storage.scanTasks({ conversationId, kind: "tether.reply", status: "terminal", order: "descending" }, 100, cursor, context),
     TASK_SCAN_LIMIT,
+    nothingNewerThan((record) => record.endedAt, start),
   );
   for (const record of [...replies].reverse()) {
     const at = record.endedAt;

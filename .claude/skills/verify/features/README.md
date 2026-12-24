@@ -2,6 +2,7 @@
 
 | Feature | File | Drive |
 | --- | --- | --- |
+| Activity and pending report | [activity.md](activity.md) | `tests/activity.test.ts` |
 | Chat replies (allowed sender only, long replies in parts) | [chat.md](chat.md) | `tests/app.test.ts` |
 | Memory notes | [memory.md](memory.md) | `tests/app.test.ts` |
 | Ask-first approval | [ask-first.md](ask-first.md) | `tests/approval.test.ts` |
